@@ -10,16 +10,23 @@
     "dev": "pnpm --filter @infinite/web dev",
     "lint": "eslint . && node scripts/check-workspace.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run --exclude \"e2e/**\"",
     "build": "pnpm -r --sort run build",
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
-    "simulate": "pnpm --filter @infinite/simulator start"
+    "simulate": "pnpm --filter @infinite/simulator start",
+    "lint:fix": "eslint . --fix && node scripts/check-workspace.mjs",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
-    "typescript": "catalog:",
+    "@eslint/js": "catalog:",
+    "@infinite/game-engine": "workspace:*",
+    "@playwright/test": "catalog:",
+    "@types/node": "catalog:",
     "eslint": "catalog:",
+    "eslint-plugin-vue": "catalog:",
+    "typescript": "catalog:",
     "typescript-eslint": "catalog:",
     "vitest": "catalog:",
-    "@types/node": "catalog:"
+    "vue-eslint-parser": "catalog:"
   }
 }
