@@ -1,6 +1,6 @@
 import { createApp, defineComponent, h, onBeforeUnmount, onMounted, shallowRef } from 'vue'
 import { adventureNodes } from '@infinite/game-config'
-import { firstNodeRecording, startFirstNode, legalSlides, slideClassic, slideOrdinaryNode, startClassic, type Direction, type OrdinaryNodeState } from '@infinite/game-engine'
+import { firstNodeRecording, startFirstNode, legalSlides, slideClassic, slideOrdinaryNode, startClassic, type AdventureBoard, type Direction, type OrdinaryNodeState } from '@infinite/game-engine'
 import './style.css'
 import { firstNodeSlot, encodeFirstNodeSave, decodeFirstNodeSave } from './adventure-save'
 import { ReplayPlayer } from './replay-player'
@@ -94,10 +94,12 @@ createApp(defineComponent({
     let gesture: { id: number; x: number; y: number } | undefined
 
     const grid = shallowRef<HTMLElement>()
+    const visualBoard = shallowRef<AdventureBoard>()
     let playback: ReturnType<typeof playFeedback> | undefined
     let queued: Direction | undefined
     function clearFeedback() {
       queued = undefined
+      visualBoard.value = undefined
       playback?.cancel()
       playback = undefined
       gesture = undefined
@@ -108,6 +110,7 @@ createApp(defineComponent({
         queued ??= direction
         return
       }
+      const previous = mode.value === 'adventure' ? adventure.value?.board : classic.value.board
       let events
       if (mode.value === 'adventure' && adventure.value) {
         const move = slideOrdinaryNode(adventure.value, direction)
@@ -123,7 +126,8 @@ createApp(defineComponent({
         events = move.events
       }
       if (!grid.value || matchMedia('(prefers-reduced-motion: reduce)').matches) return
-      const active = playFeedback(grid.value, events)
+      visualBoard.value = previous
+      const active = playFeedback(grid.value, events, () => { visualBoard.value = undefined })
       playback = active
       void active.finished.then(() => {
         if (playback !== active) return
@@ -153,13 +157,20 @@ createApp(defineComponent({
       if (Math.max(Math.abs(dx), Math.abs(dy)) < 18) return
       slide(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'))
     }
-    onMounted(() => window.addEventListener('keydown', keydown))
-    onBeforeUnmount(() => { clearFeedback(); window.removeEventListener('keydown', keydown) })
+    onMounted(() => {
+      window.addEventListener('keydown', keydown)
+      window.addEventListener('pagehide', clearFeedback)
+    })
+    onBeforeUnmount(() => {
+      clearFeedback()
+      window.removeEventListener('keydown', keydown)
+      window.removeEventListener('pagehide', clearFeedback)
+    })
     return () => {
       if (viewingReplay.value) return h(ReplayPlayer, { onClose:() => { viewingReplay.value = false } })
       const current = mode.value === 'adventure' ? adventure.value : undefined
       const ended = current ? !current.cleared && legalSlides(current.board).length === 0 : classic.value.ended
-      const board = current?.board ?? classic.value.board
+      const board = visualBoard.value ?? current?.board ?? classic.value.board
       return h('section', { class: 'console' }, [
       h('header', [h('h1', ['2048', h('small','INFINITE')]), h('button', {
         onClick: restart,
@@ -180,10 +191,20 @@ createApp(defineComponent({
       h('div', {ref:grid, class:'board', role:'group', 'aria-label':current ? '冒险运算矩阵' : '经典运算矩阵',
         onPointerdown:press, onPointerup:release,
         onPointercancel:(e: PointerEvent) => { if (gesture?.id === e.pointerId) gesture = undefined },
-      }, board.flatMap((row,r) => row.map((tile,c) => {
-        const value = tile && 'kind' in tile ? '障碍' : tile?.value
-        return h('div', {key:r*4+c, class:'cell', 'data-value':value ?? 0,
-          'aria-label':`第${r+1}行第${c+1}列，${value ?? '空'}`}, value ?? '') }))),
+      }, [
+        ...board.flatMap((row,r) => row.map((_,c) =>
+          h('div', {key:`slot-${r}-${c}`, class:'cell', 'data-value':0, 'aria-hidden':true,
+            style:{gridRow:r+1, gridColumn:c+1}}))),
+        ...board.flatMap((row,r) => row.flatMap((tile,c) => {
+          if (!tile) return []
+          const obstacle = 'kind' in tile
+          const value = obstacle ? '障碍' : tile.value
+          return [h('div', {key:obstacle ? `obstacle-${r}-${c}` : `tile-${tile.id}`,
+            class:'tile', 'data-value':value, 'data-tile-id':obstacle ? undefined : tile.id,
+            'data-cell':r*4+c, style:{gridRow:r+1, gridColumn:c+1},
+            'aria-label':`第${r+1}行第${c+1}列，${value}`}, value)]
+        })),
+      ]),
       h('p',{role:'status'},current?.cleared ? '核心启动完成 · 首关已通关' : ended ? '核心崩溃 · 已无可移动方向' : '滑动棋盘或按方向键，合并相同数字。'),
     ])
     }
