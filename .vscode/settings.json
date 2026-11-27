@@ -1,0 +1,10 @@
+{
+  "eslint.workingDirectories": ["."],
+  "eslint.validate": ["javascript", "typescript", "vue"],
+  "[javascript][typescript][vue]": {
+    "editor.formatOnSave": false,
+    "editor.codeActionsOnSave": {
+      "source.fixAll.eslint": "explicit"
+    }
+  }
+}
