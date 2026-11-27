@@ -10,9 +10,9 @@ pnpm check
 pnpm dev
 ```
 
-Web 打开经典 4×4 棋盘。按方向键或在棋盘内滑动即可移动方块，顶部显示分数、步数和重新开始按钮。执行 `pnpm simulate` 可检查命令行应用是否通过公共包建立空棋盘。
+Web 打开经典 4×4 棋盘。按方向键或在棋盘内滑动即可移动方块，顶部显示分数、步数和重新开始按钮。执行 `pnpm simulate` 可用同一引擎批量模拟冒险首关。
 
-每次开始或交接开发前，请读[开发交接记录](docs/development/HANDOFF.md)。
+当前处于 Phase 1.1，开始或交接开发前先读[项目状态](docs/PROJECT_STATUS.md)与[开发交接记录](docs/development/HANDOFF.md)。
 
 ## 开始阅读
 
