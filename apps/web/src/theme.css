@@ -1,0 +1,99 @@
+/* New themes override variables on the document element (html[data-theme]). */
+:root {
+  color-scheme: dark;
+
+  --ink-950: #080c16;
+  --ink-900: #141c2e;
+  --ink-850: #16243c;
+  --ink-800: #182238;
+  --ink-750: #1b273b;
+  --slate-800: #273449;
+  --slate-700: #354a62;
+  --slate-600: #405473;
+  --slate-300: #acbbd3;
+  --slate-200: #b8c7de;
+  --ice-50: #eff6ff;
+  --sky-200: #91e1ff;
+  --sky-300: #68d5ff;
+  --sky-400: #38bdf8;
+  --cyan-800: #155e75;
+  --sky-700: #0369a1;
+  --blue-700: #1d4ed8;
+  --indigo-700: #4338ca;
+  --violet-700: #6d28d9;
+  --rose-500: #f43f5e;
+  --size-unit: 0.25rem;
+  --radius-sm-base: 8px;
+  --radius-lg-base: 14px;
+  --time-fast: 120ms;
+
+  --page-background: var(--ink-950);
+  --page-aura: var(--ink-850);
+  --panel-background: var(--ink-900);
+  --control-background: var(--ink-800);
+  --text-primary: var(--ice-50);
+  --text-secondary: var(--slate-200);
+  --text-muted: var(--slate-300);
+  --primary: var(--sky-400);
+  --accent: var(--sky-300);
+  --border-default: var(--slate-600);
+  --feedback-danger: var(--rose-500);
+  --space-unit: var(--size-unit);
+
+  --board-background: var(--panel-background);
+  --board-radius: var(--radius-lg-base);
+  --board-gutter: 2%;
+  --tile-radius: var(--radius-sm-base);
+  --tile-text: var(--text-primary);
+  --tile-empty: var(--ink-750);
+  --tile-2: var(--slate-800);
+  --tile-4: var(--slate-700);
+  --tile-8: var(--cyan-800);
+  --tile-16: var(--sky-700);
+  --tile-32: var(--blue-700);
+  --tile-64: var(--indigo-700);
+  --tile-high: var(--violet-700);
+  --tile-shadow: none;
+  --merge-glow: none;
+  --damage-feedback: var(--feedback-danger);
+  --skill-active: var(--accent);
+  --skill-disabled: var(--text-muted);
+  --energy-ready: var(--text-primary);
+  --energy-empty: var(--text-muted);
+  --control-radius: var(--radius-sm-base);
+  --control-selected: var(--sky-200);
+  --duration-tile-move: var(--time-fast);
+  --duration-tile-reveal: var(--time-fast);
+  --easing-tile-move: ease-out;
+  --easing-tile-reveal: linear;
+}
+
+/* inline keeps the final utilities bound to the overridable custom property. */
+@theme inline {
+  --spacing: var(--space-unit);
+  --color-page: var(--page-background);
+  --color-panel: var(--panel-background);
+  --color-control: var(--control-background);
+  --color-ink: var(--text-primary);
+  --color-secondary: var(--text-secondary);
+  --color-muted: var(--text-muted);
+  --color-primary: var(--primary);
+  --color-accent: var(--accent);
+  --color-edge: var(--border-default);
+  --color-selected: var(--control-selected);
+  --color-board: var(--board-background);
+  --color-tile-ink: var(--tile-text);
+  --color-tile-empty: var(--tile-empty);
+  --color-tile-2: var(--tile-2);
+  --color-tile-4: var(--tile-4);
+  --color-tile-8: var(--tile-8);
+  --color-tile-16: var(--tile-16);
+  --color-tile-32: var(--tile-32);
+  --color-tile-64: var(--tile-64);
+  --color-tile-high: var(--tile-high);
+  --color-energy-ready: var(--energy-ready);
+  --color-energy-empty: var(--energy-empty);
+  --radius-board: var(--board-radius);
+  --radius-tile: var(--tile-radius);
+  --radius-control: var(--control-radius);
+}

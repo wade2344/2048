@@ -2,6 +2,7 @@ import { createApp, defineComponent, h, onBeforeUnmount, onMounted, shallowRef }
 import { adventureNodes } from '@infinite/game-config'
 import { firstNodeRecording, startFirstNode, legalSlides, slideClassic, slideOrdinaryNode, startClassic, type AdventureBoard, type Direction, type OrdinaryNodeState } from '@infinite/game-engine'
 import './style.css'
+import { boardClass, buttonClass, descriptionClass, headerClass, statLabelClass, tileClass, titleClass } from './ui-classes'
 import { firstNodeSlot, encodeFirstNodeSave, decodeFirstNodeSave } from './adventure-save'
 import { ReplayPlayer } from './replay-player'
 import { playFeedback } from './feedback'
@@ -172,40 +173,40 @@ createApp(defineComponent({
       const ended = current ? !current.cleared && legalSlides(current.board).length === 0 : classic.value.ended
       const board = visualBoard.value ?? current?.board ?? classic.value.board
       return h('section', { class: 'console' }, [
-      h('header', [h('h1', ['2048', h('small','INFINITE')]), h('button', {
+      h('header', { class: headerClass }, [h('h1', { class: titleClass }, ['2048', h('small', { class: 'mt-[.7em] block text-[.2em] tracking-[.46em] text-accent' }, 'INFINITE')]), h('button', { class: buttonClass,
         onClick: restart,
       }, '重新开始')]),
-      h('nav', { 'aria-label':'游戏模式' }, [
-        h('button', { 'aria-pressed':mode.value === 'classic', onClick:() => changeMode('classic') }, '经典模式'),
-        h('button', { 'aria-pressed':!!current, onClick:() => changeMode('adventure') }, '冒险首关'),
+      h('nav', { class: 'mt-5 flex gap-2', 'aria-label':'游戏模式' }, [
+        h('button', { class: buttonClass, 'aria-pressed':mode.value === 'classic', onClick:() => changeMode('classic') }, '经典模式'),
+        h('button', { class: buttonClass, 'aria-pressed':!!current, onClick:() => changeMode('adventure') }, '冒险首关'),
       ]),
-      h('button', { onClick:() => { clearFeedback(); viewingReplay.value = true } }, '查看回放'),
-      current && h('button', { onClick:exportReplay }, '导出首关回放'),
-      current && saveMessage.value && h('p',{role:'alert'},saveMessage.value),
-      current && h('h2', node.name + ' · 合成 ' + node.goal.target),
-      h('section', {class:'stats', 'aria-label':'对局统计'}, [
-        h('div',[h('span','运算分数'), h('strong', {id:'score'}, current?.nodeScore ?? classic.value.score)]),
-        h('div',[h('span','有效移动'), h('strong', {id:'moves'}, current?.validMoves ?? classic.value.actions.length)]),
-        current && h('div',[h('span','能量'), h('strong',{id:'energy'}, current.energy + '/' + current.energyRules.capacity)]),
+      h('button', { class: buttonClass, onClick:() => { clearFeedback(); viewingReplay.value = true } }, '查看回放'),
+      current && h('button', { class: buttonClass, onClick:exportReplay }, '导出首关回放'),
+      current && saveMessage.value && h('p',{class:descriptionClass, role:'alert'},saveMessage.value),
+      current && h('h2', {class:'my-4 text-[1.05rem]'}, node.name + ' · 合成 ' + node.goal.target),
+      h('section', {class:'stats mt-[1.6rem] mb-[.8rem] flex flex-wrap items-center gap-x-5 gap-y-[.6rem]', 'aria-label':'对局统计'}, [
+        h('div',[h('span',{class:statLabelClass},'运算分数'), h('strong', {class:'tabular-nums', id:'score'}, current?.nodeScore ?? classic.value.score)]),
+        h('div',[h('span',{class:statLabelClass},'有效移动'), h('strong', {class:'tabular-nums', id:'moves'}, current?.validMoves ?? classic.value.actions.length)]),
+        current && h('div',[h('span',{class:statLabelClass},'能量'), h('strong',{class:['tabular-nums', current.energy ? 'text-energy-ready' : 'text-energy-empty'], id:'energy'}, current.energy + '/' + current.energyRules.capacity)]),
       ]),
-      h('div', {ref:grid, class:'board', role:'group', 'aria-label':current ? '冒险运算矩阵' : '经典运算矩阵',
+      h('div', {ref:grid, class:boardClass, role:'group', 'aria-label':current ? '冒险运算矩阵' : '经典运算矩阵',
         onPointerdown:press, onPointerup:release,
         onPointercancel:(e: PointerEvent) => { if (gesture?.id === e.pointerId) gesture = undefined },
       }, [
         ...board.flatMap((row,r) => row.map((_,c) =>
-          h('div', {key:`slot-${r}-${c}`, class:'cell', 'data-value':0, 'aria-hidden':true,
+          h('div', {key:`slot-${r}-${c}`, class:'cell rounded-tile bg-tile-empty', 'data-value':0, 'aria-hidden':true,
             style:{gridRow:r+1, gridColumn:c+1}}))),
         ...board.flatMap((row,r) => row.flatMap((tile,c) => {
           if (!tile) return []
           const obstacle = 'kind' in tile
           const value = obstacle ? '障碍' : tile.value
           return [h('div', {key:obstacle ? `obstacle-${r}-${c}` : `tile-${tile.id}`,
-            class:'tile', 'data-value':value, 'data-tile-id':obstacle ? undefined : tile.id,
+            class:['tile pointer-events-none z-1', tileClass], 'data-value':value, 'data-tile-id':obstacle ? undefined : tile.id,
             'data-cell':r*4+c, style:{gridRow:r+1, gridColumn:c+1},
             'aria-label':`第${r+1}行第${c+1}列，${value}`}, value)]
         })),
       ]),
-      h('p',{role:'status'},current?.cleared ? '核心启动完成 · 首关已通关' : ended ? '核心崩溃 · 已无可移动方向' : '滑动棋盘或按方向键，合并相同数字。'),
+      h('p',{class:descriptionClass, role:'status'},current?.cleared ? '核心启动完成 · 首关已通关' : ended ? '核心崩溃 · 已无可移动方向' : '滑动棋盘或按方向键，合并相同数字。'),
     ])
     }
   },

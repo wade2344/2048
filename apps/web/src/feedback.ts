@@ -3,6 +3,13 @@ import type { slideOrdinaryNode } from '@infinite/game-engine'
 
 type MoveEvents = Extract<ReturnType<typeof slideOrdinaryNode>, { accepted: true }>['events']
 
+// Read once per move so an active turn keeps a consistent pair of animation phases.
+function durationMs(theme: CSSStyleDeclaration, name: string) {
+  const raw = theme.getPropertyValue(name).trim()
+  const amount = Number.parseFloat(raw)
+  return raw.endsWith('ms') ? amount : amount * 1000
+}
+
 /** Vue owns tile nodes throughout both phases. WAAPI only changes their visual transform/opacity. */
 export function playFeedback(grid: HTMLElement, events: MoveEvents, showResult: () => void) {
   let cancelled = false
@@ -21,6 +28,15 @@ export function playFeedback(grid: HTMLElement, events: MoveEvents, showResult: 
     await nextTick()
     if (cancelled) return
     const cells = Array.from(grid.querySelectorAll('.cell'), cell => cell.getBoundingClientRect())
+    const theme = getComputedStyle(grid)
+    const slideTiming = {
+      duration: durationMs(theme, '--duration-tile-move'),
+      easing: theme.getPropertyValue('--easing-tile-move').trim(),
+    }
+    const revealTiming = {
+      duration: durationMs(theme, '--duration-tile-reveal'),
+      easing: theme.getPropertyValue('--easing-tile-reveal').trim(),
+    }
     const sources = tileNodes()
     for (const event of events) {
       if (event.type !== 'TILE_MOVED') continue
@@ -31,7 +47,7 @@ export function playFeedback(grid: HTMLElement, events: MoveEvents, showResult: 
       animations.push(tile.animate([
         { transform: 'translate(0, 0)' },
         { transform: `translate(${to.x - from.x}px, ${to.y - from.y}px)` },
-      ], { duration: 120, easing: 'ease-out', fill: 'forwards' }))
+      ], { ...slideTiming, fill: 'forwards' }))
     }
     await finishedPhase()
     if (cancelled) return
@@ -44,13 +60,13 @@ export function playFeedback(grid: HTMLElement, events: MoveEvents, showResult: 
       if (event.type === 'TILE_MERGED') {
         const tile = result.get(event.ids[0])
         if (tile) animations.push(tile.animate([
-          { transform: 'scale(.9)' }, { transform: 'scale(1.09)', offset: .65 }, { transform: 'scale(1)' },
-        ], { duration: 120 }))
+          { transform: 'scale(.9)' }, { transform: 'scale(1.09)', boxShadow: 'var(--merge-glow)', offset: .65 }, { transform: 'scale(1)' },
+        ], revealTiming))
       } else if (event.type === 'TILE_SPAWNED') {
         const tile = result.get(event.tile.id)
         if (tile) animations.push(tile.animate([
           { opacity: 0, transform: 'scale(.75)' }, { opacity: 1, transform: 'scale(1)' },
-        ], { duration: 120 }))
+        ], revealTiming))
       }
     }
     await finishedPhase()
