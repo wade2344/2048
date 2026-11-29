@@ -41,4 +41,4 @@
 
 ### 复跑入口
 
-在仓库根目录运行 `pnpm install --frozen-lockfile` 和 `pnpm dev`，打开终端显示的本地地址，在经典模式使用 `/?seed=1` 向右合并，按上方清单试玩。手机与开发机连同一局域网，可运行 `pnpm --filter @infinite/web dev --host 0.0.0.0` 并打开终端的 Network 地址。全量变更文件可执行 `git diff --name-status 62dfcb6...phase1.1/experience-governance` 查看。
+在仓库根目录运行 `pnpm install --frozen-lockfile` 和 `pnpm dev`，打开终端显示的本地地址，在经典模式把两个相同数字滑到一起观察合并，按上方清单试玩。固定种子 1 的精确复现由 Playwright 在页面加载前注入，运行 `pnpm test:e2e --grep "a completed slide"` 可复跑。手机与开发机连同一局域网，可运行 `pnpm --filter @infinite/web dev --host 0.0.0.0` 并打开终端的 Network 地址。全量变更文件可执行 `git diff --name-status 62dfcb6...phase1.1/experience-governance` 查看。
