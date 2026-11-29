@@ -126,3 +126,60 @@ test('a touch swipe commits once, an adventure save reloads, and its recording r
     await context.close()
   }
 })
+
+test('rapid touch swipes share the one-direction buffer', async ({ browser }) => {
+  const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
+  try {
+    const page = await context.newPage()
+    await openGame(page)
+    const board = await page.locator('.board').boundingBox()
+    const x = board!.x + 100, y = board!.y + 100
+    const cdp = await context.newCDPSession(page)
+    async function swipe(dx: number, dy: number) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + dx, y: y + dy }] })
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    }
+    await swipe(60, 0)
+    await page.evaluate(() => {
+      const active = document.getAnimations()
+      if (!active.length) throw new Error('Expected an active touch slide')
+      active.forEach(animation => animation.pause())
+    })
+    await swipe(-60, 0)
+    await swipe(0, 60)
+    await expect(page.locator('#moves')).toHaveText('1')
+    await page.evaluate(() => document.getAnimations().forEach(animation => animation.play()))
+    await expect(page.locator('#moves')).toHaveText('2')
+    await settled(page)
+    expect(await rendered(page)).toEqual(expected(['right', 'left']))
+  } finally {
+    await context.close()
+  }
+})
+
+test('a real navigation cancels live animations on pagehide', async ({ page }) => {
+  await openGame(page)
+  await page.evaluate(async () => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
+    await new Promise(requestAnimationFrame)
+    const animations = document.getAnimations()
+    if (!animations.length) throw new Error('Expected an active slide before navigation')
+    animations.forEach(animation => animation.pause())
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }))
+    window.addEventListener('pagehide', () => {
+      sessionStorage.setItem('leaving-animation-states', JSON.stringify(animations.map(animation => animation.playState)))
+    }, { once: true })
+  })
+  await page.goto('/?left-game')
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('leaving-animation-states')!))).toEqual(['idle'])
+})
+
+test('reduced motion commits immediately without starting any animation', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await openGame(page)
+  await page.keyboard.press('ArrowRight')
+  await expect(page.locator('#moves')).toHaveText('1')
+  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0)
+  expect(await rendered(page)).toEqual(expected(['right']))
+})
