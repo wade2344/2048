@@ -42,3 +42,12 @@
 ### 复跑入口
 
 在仓库根目录运行 `pnpm install --frozen-lockfile` 和 `pnpm dev`，打开终端显示的本地地址，在经典模式把两个相同数字滑到一起观察合并，按上方清单试玩。固定种子 1 的精确复现由 Playwright 在页面加载前注入，运行 `pnpm test:e2e --grep "a completed slide"` 可复跑。手机与开发机连同一局域网，可运行 `pnpm --filter @infinite/web dev --host 0.0.0.0` 并打开终端的 Network 地址。全量变更文件可执行 `git diff --name-status 62dfcb6...phase1.1/experience-governance` 查看。
+
+### 集成记录 · 2026-11-29
+
+- 审核修复提交 `75e8dd1`。三个新增用例先在旧实现失败，再验证全部 16 格及坐标可被读取、缺少 WAAPI 和第二个动画抛错后均可连续操作。复位、卸载及方向缓冲继续使用同一取消逻辑。
+- 主代理复跑冻结安装、`pnpm lint:fix`、`pnpm check`、`pnpm simulate`、`pnpm test:e2e` 和基线 diff 空白检查。Vitest 31 文件、150/150；Chromium 14/14；100 次首关模拟全部结束，99 胜、1 负，无超时或崩溃。Web 生产构建通过。本机使用已有 Chromium 可执行文件。模拟结果仅用于回归。
+- 自动化覆盖单块/多块位移、单次/多组合并、生成、无效输入、连续滑动及反向输入、动画中重开/离页、存档、回放、固定种子、触屏、减少动效、样式替换及两类审核问题。用例见 [board.spec.ts](../../e2e/board.spec.ts) 和 [theme.spec.ts](../../e2e/theme.spec.ts)。
+- 尚待实际手机、Safari、读屏软件与编辑器保存体验验证。GitHub 连接创建 Draft PR 返回 HTTP 403，远程 CI 和分支保护待验证；审阅可直接使用[完整分支差异](https://github.com/wade2344/2048/compare/phase2/emergency-restart...phase1.1/experience-governance)。
+- Task 04 独立复审通过。审核者另行构建生产包，在正常、缺失动画接口、第二个动画抛错三个场景中检查 4×4 可访问单元，并快速向下、向左输入。三个场景均完成两步，方块 ID、坐标与数值一致，页面异常为零。
+- Task 05 本地集成通过。阶段状态为**待人工验收**。下一步由用户按上方清单试玩并记录结论。
