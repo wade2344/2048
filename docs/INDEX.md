@@ -64,6 +64,14 @@
 - [ADR-010 Vue H5 与 CSS/WAAPI](adr/010-vue-rendering.md)
 - [ADR-011 Issue、Agent、Draft PR 与人工合并](adr/011-human-review.md)
 
+- [ADR-012 独立上下文执行与审核](adr/012-agent-orchestration.md)
+- [ADR-013 ESLint 选型](adr/013-eslint.md)
+- [ADR-014 Web 主题与样式](adr/014-web-theme.md)
+
+### 当前开发与验收
+
+[项目状态](PROJECT_STATUS.md) · [Phase 1.1 任务及人工试玩清单](tasks/phase-1.1.md) · [工程命令](engineering/code-quality.md) · [样式规范](engineering/styling.md) · [开发交接](development/HANDOFF.md)
+
 ### 仓库模板
 
 - [问题与影响](../.github/ISSUE_TEMPLATE/bug.md)
