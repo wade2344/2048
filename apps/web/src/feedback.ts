@@ -72,5 +72,10 @@ export function playFeedback(grid: HTMLElement, events: MoveEvents, showResult: 
     await finishedPhase()
     clearAnimations()
   }
-  return { finished: play(), cancel() { cancelled = true; clearAnimations() } }
+  // A WebView can expose WAAPI yet reject a timing option or keyframe at runtime.
+  const finished = play().catch(() => {
+    clearAnimations()
+    if (!cancelled) showResult()
+  })
+  return { finished, cancel() { cancelled = true; clearAnimations() } }
 }

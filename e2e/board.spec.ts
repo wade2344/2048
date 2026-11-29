@@ -183,3 +183,46 @@ test('reduced motion commits immediately without starting any animation', async 
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0)
   expect(await rendered(page)).toEqual(expected(['right']))
 })
+
+test('assistive technology sees sixteen ordered cells including empty positions', async ({ page }) => {
+  await openGame(page)
+  const board = page.getByRole('table', { name: '经典运算矩阵' })
+  for (const steps of [[], ['right']] as Direction[][]) {
+    if (steps.length) await page.keyboard.press('ArrowRight')
+    await expect(board.getByRole('row')).toHaveCount(4)
+    const values = replayClassic(1, steps).board
+    for (const [r, row] of values.entries()) {
+      const cells = board.getByRole('row').nth(r).getByRole('cell')
+      await expect(cells).toHaveCount(4)
+      for (const [c, tile] of row.entries()) {
+        await expect(cells.nth(c)).toHaveAccessibleName(`第${r+1}行第${c+1}列，${tile?.value ?? '空'}`)
+      }
+    }
+    await expect(board.locator('.tile:not([aria-hidden="true"])')).toHaveCount(0)
+  }
+})
+
+for (const fault of ['unavailable', 'throws mid-slide'] as const) {
+  test(`an animation API that is ${fault} preserves the board and subsequent inputs`, async ({ page }) => {
+    const errors: string[] = []
+    page.on('pageerror', error => errors.push(error.message))
+    await openGame(page)
+    await page.evaluate(failure => {
+      const animate = Element.prototype.animate
+      let calls = 0
+      Object.defineProperty(Element.prototype, 'animate', {
+        value: failure === 'unavailable' ? undefined : function(this: Element, ...args: Parameters<Element['animate']>) {
+          if (++calls === 2) throw new Error('Simulated second animation failure')
+          return animate.apply(this, args)
+        },
+      })
+      for (const key of ['ArrowDown', 'ArrowLeft']) {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key }))
+      }
+    }, fault)
+    await expect(page.locator('#moves')).toHaveText('2')
+    await settled(page)
+    expect(await rendered(page)).toEqual(expected(['down', 'left']))
+    expect(errors).toEqual([])
+  })
+}

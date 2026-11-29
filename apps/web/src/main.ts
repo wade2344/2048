@@ -126,7 +126,7 @@ createApp(defineComponent({
         classic.value = move.state
         events = move.events
       }
-      if (!grid.value || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+      if (!grid.value || typeof grid.value.animate !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches) return
       visualBoard.value = previous
       const active = playFeedback(grid.value, events, () => { visualBoard.value = undefined })
       playback = active
@@ -171,7 +171,8 @@ createApp(defineComponent({
       if (viewingReplay.value) return h(ReplayPlayer, { onClose:() => { viewingReplay.value = false } })
       const current = mode.value === 'adventure' ? adventure.value : undefined
       const ended = current ? !current.cleared && legalSlides(current.board).length === 0 : classic.value.ended
-      const board = visualBoard.value ?? current?.board ?? classic.value.board
+      const committedBoard = current?.board ?? classic.value.board
+      const board = visualBoard.value ?? committedBoard
       return h('section', { class: 'console' }, [
       h('header', { class: headerClass }, [h('h1', { class: titleClass }, ['2048', h('small', { class: 'mt-[.7em] block text-[.2em] tracking-[.46em] text-accent' }, 'INFINITE')]), h('button', { class: buttonClass,
         onClick: restart,
@@ -189,13 +190,15 @@ createApp(defineComponent({
         h('div',[h('span',{class:statLabelClass},'有效移动'), h('strong', {class:'tabular-nums', id:'moves'}, current?.validMoves ?? classic.value.actions.length)]),
         current && h('div',[h('span',{class:statLabelClass},'能量'), h('strong',{class:['tabular-nums', current.energy ? 'text-energy-ready' : 'text-energy-empty'], id:'energy'}, current.energy + '/' + current.energyRules.capacity)]),
       ]),
-      h('div', {ref:grid, class:boardClass, role:'group', 'aria-label':current ? '冒险运算矩阵' : '经典运算矩阵',
+      h('div', {ref:grid, class:boardClass, role:'table', 'aria-label':current ? '冒险运算矩阵' : '经典运算矩阵',
         onPointerdown:press, onPointerup:release,
         onPointercancel:(e: PointerEvent) => { if (gesture?.id === e.pointerId) gesture = undefined },
       }, [
-        ...board.flatMap((row,r) => row.map((_,c) =>
-          h('div', {key:`slot-${r}-${c}`, class:'cell rounded-tile bg-tile-empty', 'data-value':0, 'aria-hidden':true,
-            style:{gridRow:r+1, gridColumn:c+1}}))),
+        ...committedBoard.map((row,r) => h('div', {key:`row-${r}`, role:'row', class:'contents'}, row.map((tile,c) => {
+          const label = tile && 'kind' in tile ? '障碍' : tile?.value ?? '空'
+          return h('div', {key:c, role:'cell', class:'cell rounded-tile bg-tile-empty', 'data-value':0,
+            'aria-label':`第${r+1}行第${c+1}列，${label}`, style:{gridRow:r+1, gridColumn:c+1}})
+        }))),
         ...board.flatMap((row,r) => row.flatMap((tile,c) => {
           if (!tile) return []
           const obstacle = 'kind' in tile
@@ -203,7 +206,7 @@ createApp(defineComponent({
           return [h('div', {key:obstacle ? `obstacle-${r}-${c}` : `tile-${tile.id}`,
             class:['tile pointer-events-none z-1', tileClass], 'data-value':value, 'data-tile-id':obstacle ? undefined : tile.id,
             'data-cell':r*4+c, style:{gridRow:r+1, gridColumn:c+1},
-            'aria-label':`第${r+1}行第${c+1}列，${value}`}, value)]
+            'aria-hidden':true}, value)]
         })),
       ]),
       h('p',{class:descriptionClass, role:'status'},current?.cleared ? '核心启动完成 · 首关已通关' : ended ? '核心崩溃 · 已无可移动方向' : '滑动棋盘或按方向键，合并相同数字。'),
