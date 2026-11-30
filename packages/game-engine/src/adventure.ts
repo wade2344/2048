@@ -60,20 +60,27 @@ export function enterBeneficialNode(random: RandomSnapshot, goal: OrdinaryGoal, 
   return enterProtocolNode(random, goal, options)
 }
 
+export function nodeEnergyRules(protocol: ProtocolId | null): EnergyRules {
+  if (!protocol) return defaultEnergy
+  return { ...defaultEnergy, capacity: protocolCapacity(protocol),
+    initial: protocol === 'energy-surge' ? beneficialProtocols[protocol].initialEnergy : defaultEnergy.initial,
+    perMerge: protocol === 'extreme-overload' ? protocolGroups.mixed[protocol].perMerge : defaultEnergy.perMerge }
+}
+
 export function enterProtocolNode(random: RandomSnapshot, goal: OrdinaryGoal, options: {
   readonly protocol: ProtocolId
   readonly firstId: number
   readonly owned: readonly SkillId[]
 }): OrdinaryNodeState {
   const { protocol, firstId, owned } = options
-  const rules = { ...defaultEnergy, capacity: protocolCapacity(protocol) }
+  const rules = nodeEnergyRules(protocol)
   const protocolTiles: number[] = []
   const obstacles: [number, number][] = []
   switch (protocol) {
-    case 'energy-surge': rules.initial = beneficialProtocols[protocol].initialEnergy; break
+    case 'energy-surge': break
     case 'advanced-cache': protocolTiles.push(beneficialProtocols[protocol].openingTile); break
     case 'unstable-matrix': protocolTiles.push(...protocolGroups.mixed[protocol].openingTiles); break
-    case 'extreme-overload': rules.perMerge = protocolGroups.mixed[protocol].perMerge; break
+    case 'extreme-overload': break
     case 'fast-spawn':
       if (owned.includes('advanced-spawn')) throw new RangeError('D06: unresolved fast-spawn and advanced-spawn combination')
       break
