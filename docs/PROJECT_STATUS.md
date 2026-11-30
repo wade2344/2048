@@ -13,3 +13,7 @@
 代码差异可用 `git diff 62dfcb6...phase1.1/experience-governance` 查看。[远程对照](https://github.com/wade2344/2048/compare/phase2/emergency-restart...phase1.1/experience-governance) · [动画决策](adr/010-vue-rendering.md) · [协作决策](adr/012-agent-orchestration.md) · [ESLint 决策](adr/013-eslint.md) · [主题决策](adr/014-web-theme.md)
 
 **当前门禁为待人工验收。** 独立审核发现的两个问题已在 75e8dd1 修复并通过复审。150 项 Vitest、14 项 Chromium 回归和 100 局模拟通过。GitHub 连接创建 Draft PR 返回 403，使用上方分支差异审阅。下一步为用户按阶段清单完成桌面和手机试玩，记录设备与结论。
+
+## 2026-11-30 人工验收通过，恢复后续开发
+
+用户明确确认桌面与手机两端均已试玩，Phase 1.1 验收通过。此结论取代上面的待验收状态。恢复 Phase 2 已规划的冒险流程开发。具体机型、浏览器版本和读屏软件体验未随结论提供。远程合并仍需独立授权。
