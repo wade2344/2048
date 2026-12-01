@@ -66,9 +66,16 @@ createApp(defineComponent({
       }
       return newAdventure()
     }
+    const exportMessage = shallowRef('')
     function exportReplay() {
       const recording = mode.value === 'run' ? session.recording() : firstNodeRecording(adventureSeed, successfulMoves)
-      if (recording) downloadJSON(recording, `2048-${mode.value === 'run' ? 'adventure' : 'first-node'}-${recording.seed}.json`)
+      if (!recording) return
+      try {
+        downloadJSON(recording, `2048-${mode.value === 'run' ? 'adventure' : 'first-node'}-${recording.seed}.json`)
+        exportMessage.value = ''
+      } catch (cause) {
+        exportMessage.value = '无法导出回放 · ' + (cause instanceof Error ? cause.message : String(cause))
+      }
     }
     function newAdventure() {
       adventureSeed = newSeed()
@@ -78,12 +85,14 @@ createApp(defineComponent({
       return state
     }
     function changeMode(next: typeof mode.value) {
+      exportMessage.value = ''
       clearFeedback()
       if (next === 'adventure') adventure.value ??= resumeOrStart()
       if (next === 'run') session.open()
       mode.value = next
     }
     function restart() {
+      exportMessage.value = ''
       clearFeedback()
       if (mode.value === 'classic') classic.value = startClassic(newSeed())
       else if (mode.value === 'run') {
@@ -211,6 +220,7 @@ createApp(defineComponent({
       h('button', { class: buttonClass, onClick:() => { clearFeedback(); viewingReplay.value = true } }, '查看回放'),
       run && h('button', {class:buttonClass, onClick:exportReplay}, '导出冒险回放'),
       legacy && h('button', { class: buttonClass, onClick:exportReplay }, '导出首关回放'),
+      exportMessage.value && h('p',{class:descriptionClass,role:'alert'},exportMessage.value),
       legacy && saveMessage.value && h('p',{class:descriptionClass, role:'alert'},saveMessage.value),
       legacy && h('h2', {class:'my-4 text-[1.05rem]'}, node.name + ' · 合成 ' + node.goal.target),
       (!run || current) && h('section', {class:'stats mt-[1.6rem] mb-[.8rem] flex flex-wrap items-center gap-x-5 gap-y-[.6rem]', 'aria-label':'对局统计'}, [

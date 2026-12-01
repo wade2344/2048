@@ -1,6 +1,6 @@
 import { adventureNodes, protocolGroups, skills, type SkillId } from '@infinite/game-config'
 import { replayFirstNode, type AdventureBoard, type AdventureRun, type Direction, type RunAction } from '@infinite/game-engine'
-import { importActions, recordingFields, replayRun, runFormat, runRecording, type RunRecording } from './run-recording'
+import { checkTransferActions, recordingFields, replayRun, runFormat, runRecording, type RunRecording } from './run-recording'
 
 const phases = {
   LEVEL_READY:'准备', PLAYING:'进行中', REWARD_SELECTION:'选择奖励', RUN_WON:'冒险通关', RUN_LOST:'核心崩溃',
@@ -72,8 +72,7 @@ export function readReplay(data:unknown) {
   const report = 'format' in data && data.format === reportFormat ? data : null
   const input = report && 'recording' in report ? report.recording : data
   if (!input || typeof input !== 'object') throw Error('缺少回放记录')
-  if ('actions' in input && Array.isArray(input.actions) && input.actions.length > importActions)
-    throw Error(`导入最多支持 ${importActions} 步`)
+  if ('actions' in input && Array.isArray(input.actions)) checkTransferActions(input.actions.length)
   if ('format' in input || report) {
     if (!('format' in input) || input.format !== runFormat) throw Error('冒险回放格式不兼容')
     const {seed,actions} = recordingFields(input)

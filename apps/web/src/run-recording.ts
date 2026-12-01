@@ -54,8 +54,20 @@ export function* replayRun(recording:Pick<RunRecording,'seed'|'actions'>) {
   }
 }
 
+export function checkTransferSize(bytes:number) {
+  if (bytes > importBytes) throw Error('回放文件超过 2 MiB')
+}
+
+export function checkTransferActions(count:number) {
+  if (count > importActions) throw Error(`回放最多支持 ${importActions} 步`)
+}
+
 export function downloadJSON(data:unknown, filename:string) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}))
+  const recording = record(data) && 'recording' in data ? data.recording : data
+  if (record(recording) && Array.isArray(recording.actions)) checkTransferActions(recording.actions.length)
+  const blob = new Blob([JSON.stringify(data)],{type:'application/json'})
+  checkTransferSize(blob.size)
+  const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
   link.download = filename

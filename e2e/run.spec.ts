@@ -240,3 +240,48 @@ test('bad replay identities, malformed actions, rejected steps and oversized fil
   }
   expect(await page.evaluate(() => localStorage.getItem('2048-infinite:run-preview-v1'))).toBe(before)
 })
+
+test('a successful import stops playback restarted while the file is loading', async ({page}) => {
+  await begin(page,1)
+  await page.getByRole('button',{name:'进入节点'}).click()
+  const download = page.waitForEvent('download')
+  await page.getByRole('button',{name:'导出冒险回放'}).click()
+  const data = JSON.parse(await readFile(await (await download).path(),'utf8'))
+  await page.getByRole('button',{name:'查看回放'}).click()
+  await page.clock.install()
+  await page.evaluate(() => {
+    const read = File.prototype.text
+    File.prototype.text = async function() {
+      await new Promise(resolve => window.addEventListener('resume-test-read',resolve,{once:true}))
+      return read.call(this)
+    }
+  })
+  await page.getByLabel('导入回放 JSON').setInputFiles({
+    name:'zero.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({...data,actions:[]})),
+  })
+  await page.getByRole('button',{name:'播放'}).click()
+  await page.evaluate(() => window.dispatchEvent(new Event('resume-test-read')))
+  await expect(page.getByRole('status')).toContainText('第 0 / 0 步')
+  await page.clock.runFor(1000)
+  await expect(page.getByRole('status')).toContainText('第 0 / 0 步')
+  await expect(page.getByRole('button',{name:'播放'})).toBeDisabled()
+})
+
+test('an oversized UTF-8 bug report gives feedback and can be shortened for export', async ({page}) => {
+  await begin(page,1)
+  await page.getByRole('button',{name:'查看回放'}).click()
+  await page.getByText('导出问题复现').click()
+  await page.getByLabel('预期表现').fill('预期')
+  await page.getByLabel('实际表现').fill('测'.repeat(700000))
+  let downloads = 0
+  page.on('download',() => {downloads++})
+  await page.getByRole('button',{name:'导出复现 JSON'}).click()
+  await expect(page.getByRole('alert')).toContainText('超过 2 MiB')
+  expect(downloads).toBe(0)
+  await page.getByLabel('实际表现').fill('测试')
+  const download = page.waitForEvent('download')
+  await page.getByRole('button',{name:'导出复现 JSON'}).click()
+  await page.getByLabel('导入回放 JSON').setInputFiles(await (await download).path())
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(page.getByLabel('实际表现')).toHaveValue('测试')
+})

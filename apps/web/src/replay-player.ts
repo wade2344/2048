@@ -1,6 +1,6 @@
 import { defineComponent, h, onBeforeUnmount, ref, shallowRef, type PropType } from 'vue'
 import { adventureFrames, readReplay, reportFormat, type ReplayFrame } from './replay-frames'
-import { downloadJSON, importBytes, type RunRecording } from './run-recording'
+import { downloadJSON, checkTransferSize, type RunRecording } from './run-recording'
 
 import { boardClass, buttonClass, descriptionClass, headerClass, tileClass, titleClass } from './ui-classes'
 
@@ -42,10 +42,11 @@ export const ReplayPlayer = defineComponent({
       pause()
       error.value = ''
       try {
-        if (file.size > importBytes) throw Error('回放文件超过 2 MiB')
+        checkTransferSize(file.size)
         const data = await file.text()
         if (token !== request) return
         const next = readReplay(JSON.parse(data))
+        pause()
         frames.value = next.frames
         recording.value = next.recording
         jumps.value = next.jumps
@@ -54,6 +55,16 @@ export const ReplayPlayer = defineComponent({
         step.value = next.step
       } catch (cause) {
         if (token === request) error.value = '无法导入回放 · ' + (cause instanceof Error ? cause.message : String(cause))
+      }
+    }
+    function exportReport() {
+      if (!recording.value) return
+      try {
+        downloadJSON({format:reportFormat,step:step.value,expected:expected.value,actual:actual.value,
+          recording:recording.value},`2048-bug-${recording.value.seed}-step-${step.value}.json`)
+        error.value = ''
+      } catch (cause) {
+        error.value = '无法导出复现包 · ' + (cause instanceof Error ? cause.message : String(cause))
       }
     }
     onBeforeUnmount(() => { request++; pause() })
@@ -93,8 +104,7 @@ export const ReplayPlayer = defineComponent({
             h('summary','导出问题复现'),
             ...([['预期表现',expected],['实际表现',actual]] as const).map(([label,field]) => h('label',{class:'my-2 grid'},[label,
               h('textarea',{value:field.value,onInput:(e:Event)=>{field.value=(e.target as HTMLTextAreaElement).value}})])),
-            action('导出复现 JSON',()=>downloadJSON({format:reportFormat,step:step.value,expected:expected.value,actual:actual.value,
-              recording:recording.value},`2048-bug-${recording.value!.seed}-step-${step.value}.json`),!expected.value.trim() || !actual.value.trim()),
+            action('导出复现 JSON',exportReport,!expected.value.trim() || !actual.value.trim()),
           ]),
         ]),
       ])
