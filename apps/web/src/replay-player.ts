@@ -1,12 +1,18 @@
-import { defineComponent, h, onBeforeUnmount, ref, shallowRef } from 'vue'
-import { replayFirstNode, type OrdinaryNodeState } from '@infinite/game-engine'
+import { defineComponent, h, onBeforeUnmount, ref, shallowRef, type PropType } from 'vue'
+import { adventureFrames, readReplay, reportFormat, type ReplayFrame } from './replay-frames'
+import { downloadJSON, importBytes, type RunRecording } from './run-recording'
 
 import { boardClass, buttonClass, descriptionClass, headerClass, tileClass, titleClass } from './ui-classes'
 
 export const ReplayPlayer = defineComponent({
+  props:{ initial:{type:Object as PropType<RunRecording>,default:undefined} },
   emits:['close'],
-  setup(_, { emit }) {
-    const frames = shallowRef<OrdinaryNodeState[]>([])
+  setup(props, { emit }) {
+    const initial = props.initial ? adventureFrames(props.initial) : undefined
+    const frames = shallowRef<ReplayFrame[]>(initial?.frames ?? [])
+    const recording = shallowRef(props.initial)
+    const jumps = shallowRef(initial?.jumps ?? [])
+    const expected = ref(''), actual = ref('')
     const step = ref(0), speed = ref(1), playing = ref(false), error = ref('')
     let timer: ReturnType<typeof setInterval> | undefined
     let request = 0
@@ -36,11 +42,16 @@ export const ReplayPlayer = defineComponent({
       pause()
       error.value = ''
       try {
+        if (file.size > importBytes) throw Error('回放文件超过 2 MiB')
         const data = await file.text()
         if (token !== request) return
-        const next = [...replayFirstNode(JSON.parse(data))]
-        frames.value = next
-        step.value = 0
+        const next = readReplay(JSON.parse(data))
+        frames.value = next.frames
+        recording.value = next.recording
+        jumps.value = next.jumps
+        expected.value = next.expected
+        actual.value = next.actual
+        step.value = next.step
       } catch (cause) {
         if (token === request) error.value = '无法导入回放 · ' + (cause instanceof Error ? cause.message : String(cause))
       }
@@ -51,15 +62,22 @@ export const ReplayPlayer = defineComponent({
       const last = frames.value.length - 1
       const action = (name: string, click: () => void, disabled = false) => h('button', { class:[buttonClass, 'disabled:opacity-45'], onClick:click, disabled },name)
       return h('section',{class:'console'},[
-        h('header',{class:headerClass},[h('h1',{class:titleClass},'首关回放'),action('返回对局',()=>emit('close'))]),
+        h('header',{class:headerClass},[h('h1',{class:titleClass},recording.value ? '冒险回放' : '回放播放器'),action('返回对局',()=>emit('close'))]),
         h('label',{class:'replay-file my-6 grid gap-2'},['导入回放 JSON',h('input',{class:'max-w-full',type:'file',accept:'.json,application/json',onChange:load})]),
         error.value && h('p',{class:descriptionClass, role:'alert'},error.value),
         current && h('div',[
-          h('p',{class:descriptionClass, role:'status'},'第 ' + step.value + ' / ' + last + ' 步 · 分数 ' + current.nodeScore + ' · EP ' + current.energy),
-          h('div',{class:boardClass,'aria-label':'回放棋盘'},current.board.flat().map((cell,i)=>{
-            const value = cell && 'value' in cell ? cell.value : 0
+          h('h2',current.heading),
+          h('p',{class:descriptionClass, role:'status'},'第 ' + step.value + ' / ' + last + ' 步' + (current.board
+            ? ` · 分数 ${current.score} · 有效移动 ${current.moves} · EP ${current.energy}` : '')),
+          current.action && h('p',{class:descriptionClass},current.action),
+          current.detail && h('p',{class:descriptionClass},current.detail),
+          current.board && h('div',{class:boardClass,'aria-label':'回放棋盘'},current.board.flat().map((cell,i)=>{
+            const value = cell && 'kind' in cell ? '障碍' : cell?.value ?? 0
             return h('div',{key:i,class:['cell', tileClass],'data-value':value},value || '')
           })),
+          jumps.value.length > 0 && h('label', ['跳转节点 ', h('select',{value:current.levelId,
+            onChange:(e:Event)=>{ const jump = jumps.value.find(item => item.level === Number((e.target as HTMLSelectElement).value)); if (jump) seek(jump.step) }},
+            jumps.value.map(item=>h('option',{value:item.level},'节点 ' + item.level)))]),
           h('input',{class:'replay-range mx-0 my-4 w-full',type:'range',min:0,max:last,value:step.value,'aria-label':'回放进度',
             onInput:(e:Event)=>seek(Number((e.target as HTMLInputElement).value))}),
           h('div',{class:'replay-controls flex flex-wrap gap-[.4rem]'},[
@@ -70,6 +88,13 @@ export const ReplayPlayer = defineComponent({
               speed.value=Number((e.target as HTMLSelectElement).value)
               if (playing.value) play()
             }},[0.5,1,2,4].map(value=>h('option',{value},value+'×'))),
+          ]),
+          recording.value && h('details',{class:'mt-4'},[
+            h('summary','导出问题复现'),
+            ...([['预期表现',expected],['实际表现',actual]] as const).map(([label,field]) => h('label',{class:'my-2 grid'},[label,
+              h('textarea',{value:field.value,onInput:(e:Event)=>{field.value=(e.target as HTMLTextAreaElement).value}})])),
+            action('导出复现 JSON',()=>downloadJSON({format:reportFormat,step:step.value,expected:expected.value,actual:actual.value,
+              recording:recording.value},`2048-bug-${recording.value!.seed}-step-${step.value}.json`),!expected.value.trim() || !actual.value.trim()),
           ]),
         ]),
       ])

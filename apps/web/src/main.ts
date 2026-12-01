@@ -1,6 +1,7 @@
 import { createApp, defineComponent, h, onBeforeUnmount, onMounted, shallowRef } from 'vue'
 import { adventureNodes, defaultEnergy } from '@infinite/game-config'
 import { firstNodeRecording, startFirstNode, legalSlides, slideClassic, slideOrdinaryNode, startClassic, type AdventureBoard, type Direction, type OrdinaryNodeState } from '@infinite/game-engine'
+import { downloadJSON } from './run-recording'
 import { useRunSession } from './run-session'
 import { runPanel } from './run-panel'
 import { type RunAction } from '@infinite/game-engine'
@@ -66,13 +67,8 @@ createApp(defineComponent({
       return newAdventure()
     }
     function exportReplay() {
-      const data = JSON.stringify(firstNodeRecording(adventureSeed, successfulMoves))
-      const url = URL.createObjectURL(new Blob([data], {type:'application/json'}))
-      const link = document.createElement('a')
-      link.href = url
-      link.download = '2048-first-node-' + adventureSeed + '.json'
-      link.click()
-      setTimeout(() => URL.revokeObjectURL(url), 1000)
+      const recording = mode.value === 'run' ? session.recording() : firstNodeRecording(adventureSeed, successfulMoves)
+      if (recording) downloadJSON(recording, `2048-${mode.value === 'run' ? 'adventure' : 'first-node'}-${recording.seed}.json`)
     }
     function newAdventure() {
       adventureSeed = newSeed()
@@ -191,7 +187,7 @@ createApp(defineComponent({
       window.removeEventListener('pagehide', clearFeedback)
     })
     return () => {
-      if (viewingReplay.value) return h(ReplayPlayer, { onClose:() => { viewingReplay.value = false } })
+      if (viewingReplay.value) return h(ReplayPlayer, { initial:mode.value === 'run' ? session.recording() : undefined, onClose:() => { viewingReplay.value = false } })
       const run = mode.value === 'run' ? session.state.value : undefined
       const legacy = mode.value === 'adventure' ? adventure.value : undefined
       const current = run && run.phase !== 'LEVEL_READY' ? run.encounter.node : legacy
@@ -212,7 +208,8 @@ createApp(defineComponent({
       run && runPanel(run, action => { clearFeedback(); runAction(action) }),
       run && session.notice.value && h('p', {class:descriptionClass, role:'alert'}, session.notice.value),
       run && actionNotice.value && h('p', {class:descriptionClass, role:'status'}, actionNotice.value),
-      !run && h('button', { class: buttonClass, onClick:() => { clearFeedback(); viewingReplay.value = true } }, '查看回放'),
+      h('button', { class: buttonClass, onClick:() => { clearFeedback(); viewingReplay.value = true } }, '查看回放'),
+      run && h('button', {class:buttonClass, onClick:exportReplay}, '导出冒险回放'),
       legacy && h('button', { class: buttonClass, onClick:exportReplay }, '导出首关回放'),
       legacy && saveMessage.value && h('p',{class:descriptionClass, role:'alert'},saveMessage.value),
       legacy && h('h2', {class:'my-4 text-[1.05rem]'}, node.name + ' · 合成 ' + node.goal.target),

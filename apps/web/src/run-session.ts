@@ -1,11 +1,9 @@
 import { shallowRef } from 'vue'
-import { createRun, dispatchRun, rngAlgorithm, type AdventureRun, type RunAction } from '@infinite/game-engine'
+import { createRun, dispatchRun, type AdventureRun, type RunAction } from '@infinite/game-engine'
+
+import { identity, recordingFields, replayRun, runRecording } from './run-recording'
 
 const slot = '2048-infinite:run-preview-v1'
-
-const schemaVersion = 1
-const rulesVersion = 'adventure-progression-preview-v1'
-const configVersion = 'six-nodes-preview-v1'
 
 export function useRunSession(generateSeed: () => number) {
   const state = shallowRef<AdventureRun>()
@@ -22,7 +20,7 @@ export function useRunSession(generateSeed: () => number) {
         notice.value = '另一页面已更改冒险进度。刷新可载入该进度。'
         return
       }
-      const raw = JSON.stringify({ schemaVersion, rulesVersion, configVersion, rng:rngAlgorithm, seed:state.value.seed, actions, state:state.value })
+      const raw = JSON.stringify({ ...identity, seed:state.value.seed, actions, state:state.value })
       localStorage.setItem(slot, raw)
       previous = raw
       notice.value = ''
@@ -43,17 +41,12 @@ export function useRunSession(generateSeed: () => number) {
       previous = localStorage.getItem(slot)
       if (previous !== null) {
         const data = JSON.parse(previous)
-        if (data?.schemaVersion !== schemaVersion || data.rulesVersion !== rulesVersion || data.configVersion !== configVersion ||
-          data.rng !== rngAlgorithm || !Number.isInteger(data.seed) || !Array.isArray(data.actions)) throw Error()
-        let restored: AdventureRun = createRun(data.seed)
-        for (const action of data.actions) {
-          const result = dispatchRun(restored, action)
-          if (!result.accepted) throw Error()
-          restored = result.state
-        }
+        const recording = recordingFields(data)
+        let restored: AdventureRun | undefined
+        for (const frame of replayRun(recording)) restored = frame.state
         if (JSON.stringify(restored) !== JSON.stringify(data.state)) throw Error()
         state.value = restored
-        actions = data.actions
+        actions = recording.actions
         return
       }
     } catch {
@@ -84,5 +77,8 @@ export function useRunSession(generateSeed: () => number) {
     }
     return result
   }
-  return { state, notice, open, restart, act }
+  function recording() {
+    if (state.value) return runRecording(state.value.seed,actions)
+  }
+  return { state, notice, open, restart, act, recording }
 }
