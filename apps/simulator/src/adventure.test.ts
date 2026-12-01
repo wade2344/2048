@@ -1,0 +1,53 @@
+import { expect, test } from 'vitest'
+import { createRandomSnapshot, createRun, dispatchRun, type AdventureRun } from '@infinite/game-engine'
+import { adventureBatch, adventureChoices, simulateAdventure } from './adventure'
+
+const experiment = { seed: 1, policySeed: 314159, maxActions: 1200, timeoutMs: 5000 }
+
+test('projection contains only public commands; seeds, RNG and rollback boards cannot affect the choices', () => {
+  const ready = createRun(9)
+  expect(adventureChoices(ready)).toEqual([{ type:'ENTER_LEVEL' }])
+  const playing = dispatchRun(ready, { type:'ENTER_LEVEL' }).state
+  if (playing.phase !== 'PLAYING') throw new Error('Expected playing')
+  const node = { ...playing.encounter.node, energy: 9, owned: ['state-rollback', 'data-clear'] as const }
+  const run = { ...playing, encounter: { ...playing.encounter, node, beforeMove: node } }
+  const choices = adventureChoices(run)
+  expect(choices).toContainEqual({ type: 'USE_SKILL', skillId: 'state-rollback', targets: [] })
+  const tile = node.board.flat().find(t => t && 'id' in t)
+  if (!tile || !('id' in tile)) throw new Error('Expected a target tile')
+  expect(choices).toContainEqual({ type: 'USE_SKILL', skillId: 'data-clear', targets: [tile.id] })
+  const changed = { ...run, seed: 1, encounter: { ...run.encounter,
+    node: { ...node, random: createRandomSnapshot(999) },
+    beforeMove: { ...node, board: [], random: createRandomSnapshot(888) } } }
+  expect(adventureChoices(changed)).toEqual(choices)
+  for (const action of choices) {
+    expect(Object.keys(action).sort()).toEqual(action.type === 'MOVE' ? ['direction','type'] : ['skillId','targets','type'])
+  }
+})
+
+test('six-node random policy reproduces a legal victory through moves, skills and five rewards', () => {
+  const trial = () => simulateAdventure(experiment, () => 0)
+  const first = trial()
+  expect(first).toEqual(trial())
+  expect(first.outcome).toBe('won')
+  expect(first.actions.filter(a => a.type === 'SELECT_REWARD')).toHaveLength(5)
+  expect(first.actions.some(a => a.type === 'USE_SKILL')).toBe(true)
+  const end = first.actions.reduce<AdventureRun>((run, action) => {
+    const result = dispatchRun(run, action)
+    expect(result.accepted).toBe(true)
+    return result.state
+  }, createRun(experiment.seed))
+  expect(end.phase).toBe('RUN_WON')
+  const alternate = simulateAdventure({ ...experiment, policySeed: 42 }, () => 0)
+  expect(alternate.actions).not.toEqual(first.actions)
+})
+
+test('time and action limits remain independent of engine loss and retain reproduction parameters', () => {
+  let clock = 0
+  expect(simulateAdventure({ ...experiment, timeoutMs: 1 }, () => clock++)).toMatchObject({ outcome: 'timeout', attempts: 0 })
+  const report = adventureBatch({ ...experiment, maxActions: 0, seed: 0xffffffff }, 2)
+  expect(report.experiment).toMatchObject({ mode: 'adventure', policySeed: experiment.policySeed, maxActions: 0, runs: 2 })
+  expect(report).toMatchObject({ attempted: 2, completed: 0, completedWinRate: null, incompleteRate: 1,
+    counts: { lost: 0, stalled: 0, operationLimit: 2, timeout: 0, invalidAction: 0, crash: 0 } })
+  expect(report.reproductions.map(r => [r.seed,r.policySeed])).toEqual([[0xffffffff,314159],[0,314160]])
+})
