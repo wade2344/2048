@@ -1,6 +1,6 @@
 import { skills } from '@infinite/game-config'
 import { createRandomSnapshot, createRun, dispatchRun, drawIndex, legalSingleTargets, legalSlides, legalSwapPairs,
-  legalZeroTargets, protocolSkillCost, rngAlgorithm, type AdventureRun, type RunAction } from '@infinite/game-engine'
+  legalZeroTargets, moveBoard, protocolSkillCost, rngAlgorithm, type AdventureBoard, type AdventureRun, type Direction, type RunAction } from '@infinite/game-engine'
 
 /** The random agent receives only this projection: player commands with visible directions/target IDs. */
 export function adventureChoices(run: AdventureRun): RunAction[] {
@@ -38,7 +38,19 @@ export function adventureChoices(run: AdventureRun): RunAction[] {
   return choices
 }
 
-function randomPolicy(policySeed: number) {
+export type AdventureAgent = 'random' | 'greedy'
+
+// A skill or a reward grants no immediate merge points. Equal returns remain equally eligible.
+export function immediateMergeChoices(choices: readonly RunAction[], board: AdventureBoard, lockedIds: readonly string[]) {
+  const scores = new Map<Direction, number>()
+  for (const action of choices) {
+    if (action.type === 'MOVE') scores.set(action.direction, moveBoard(board, action.direction, lockedIds).score)
+  }
+  const best = Math.max(0, ...scores.values())
+  return choices.filter(action => (action.type === 'MOVE' ? scores.get(action.direction) : 0) === best)
+}
+
+function createTieBreaker(policySeed: number) {
   let stream = createRandomSnapshot(policySeed)
   return (choices: readonly RunAction[]) => {
     const draw = drawIndex(stream, 'board', choices.length)
@@ -48,6 +60,7 @@ function randomPolicy(policySeed: number) {
 }
 
 export interface AdventureExperiment {
+  readonly agent?: AdventureAgent
   readonly seed: number
   readonly policySeed: number
   readonly maxActions: number
@@ -66,7 +79,7 @@ export function simulateAdventure(params: AdventureExperiment, now = () => perfo
   }
   const deadline = now() + params.timeoutMs
   let run: AdventureRun = createRun(params.seed)
-  const decide = randomPolicy(params.policySeed)
+  const decide = createTieBreaker(params.policySeed)
   const actions: RunAction[] = []
   let moves = 0
   let attempts = 0
@@ -82,13 +95,16 @@ export function simulateAdventure(params: AdventureExperiment, now = () => perfo
       if (run.phase === 'RUN_WON') return finish('won')
       if (run.phase === 'RUN_LOST') return finish('lost')
       const choices = adventureChoices(run)
+      const node = run.phase === 'PLAYING' ? run.encounter.node : null
+      const locked = node && 'lock' in node && node.lock ? [node.lock.tileId] : []
       // An actual unchanged shuffle can be rejected under D07/D13. Do not peek at its RNG;
       // try another observable command without retrying the same rejection on this state.
       for (;;) {
         if (!choices.length) return finish('stalled', pendingDecision ?? 'no observable action')
         if (attempts >= params.maxActions) return finish('operationLimit')
         if (now() >= deadline) return finish('timeout')
-        const action = decide(choices)
+        const best = params.agent === 'greedy' && node ? immediateMergeChoices(choices, node.board, locked) : choices
+        const action = decide(best)
         attempts++
         lastAttempt = action
         const result = dispatchRun(run, action)
@@ -131,7 +147,7 @@ export function adventureBatch(params: AdventureExperiment, runs: number) {
     }
   }
   const completed = counts.won + counts.lost
-  return { experiment: { mode: 'adventure', agent: 'random', strategyVersion: 1, rulesVersion: 'adventure-progression-preview-v1', configVersion: 'six-nodes-preview-v1',
+  return { experiment: { mode: 'adventure', agent: params.agent ?? 'random', strategyVersion: 1, rulesVersion: 'adventure-progression-preview-v1', configVersion: 'six-nodes-preview-v1',
     rngAlgorithm, ...params, runs }, counts, attempted: runs, completed,
     completedWinRate: completed ? counts.won / completed : null, incompleteRate: (runs - completed) / runs,
     totalMoves, totalAttempts, reproductions, reproductionSummary: { sampleLimitPerOutcome, retained, omitted,

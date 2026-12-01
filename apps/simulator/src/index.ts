@@ -21,9 +21,8 @@ if (agent !== 'random' && agent !== 'greedy') throw new RangeError('Expected ran
 const runs = integer('runs',1), seed = integer('seed',0), policySeed = integer('policy-seed',0)
 const maxMoves = integer('max-moves',0), timeoutMs = integer('timeout-ms',1)
 if (values.mode === 'adventure') {
-  if (agent !== 'random') throw new RangeError('Adventure mode supports --agent random')
   const maxActions = values['max-actions'] === undefined ? maxMoves : integer('max-actions',0)
-  const report = adventureBatch({ seed, policySeed, maxActions, timeoutMs }, runs)
+  const report = adventureBatch({ agent, seed, policySeed, maxActions, timeoutMs }, runs)
   console.log(JSON.stringify(report))
   if (report.counts.crash || report.counts.invalidAction) process.exitCode = 1
 } else if (values.mode === 'first-node') {

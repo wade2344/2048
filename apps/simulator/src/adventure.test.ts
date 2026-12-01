@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
-import { createRandomSnapshot, createRun, dispatchRun, type AdventureRun } from '@infinite/game-engine'
-import { adventureBatch, adventureChoices, simulateAdventure } from './adventure'
+import { createRandomSnapshot, createRun, dispatchRun, type RunAction, type AdventureRun } from '@infinite/game-engine'
+import { adventureBatch, adventureChoices, immediateMergeChoices, simulateAdventure } from './adventure'
 
 const experiment = { seed: 1, policySeed: 314159, maxActions: 1200, timeoutMs: 5000 }
 
@@ -60,4 +60,37 @@ test('retains bounded failure samples, counts omitted trajectories, and rejects 
   expect(report.reproductions.every(r => r.actions.length === 1)).toBe(true)
   expect(() => adventureBatch(experiment, 10001)).toThrow('--runs')
   expect(() => simulateAdventure({ ...experiment, maxActions: 10001 })).toThrow('--max-actions')
+})
+
+
+test('Greedy compares immediate pre-spawn merge points and respects locked tiles', () => {
+  const board = [
+    [{id:'a',value:2}, {id:'b',value:2}, {id:'c',value:4}, {id:'d',value:4}],
+    [null,null,null,null], [null,null,null,null], [null,null,null,null],
+  ]
+  const choices: RunAction[] = [{type:'MOVE',direction:'down'}, {type:'MOVE',direction:'left'}, {type:'MOVE',direction:'right'},
+    {type:'USE_SKILL',skillId:'data-clear',targets:['a']}]
+  expect(immediateMergeChoices(choices, board, [])).toEqual(choices.slice(1,3))
+  expect(immediateMergeChoices(choices, board, ['b','c'])).toEqual(choices)
+})
+
+test('Greedy fixed policy seeds resolve ties reproducibly and only choose maximal visible returns', () => {
+  const params = { ...experiment, agent:'greedy' as const, maxActions:100 }
+  const first = simulateAdventure(params, () => 0)
+  expect(first).toEqual(simulateAdventure(params, () => 0))
+  let state: AdventureRun = createRun(params.seed)
+  let tiedMoves = 0
+  for (const action of first.actions) {
+    const options = adventureChoices(state)
+    if (state.phase === 'PLAYING') {
+      const node = state.encounter.node
+      const locks = 'lock' in node && node.lock ? [node.lock.tileId] : []
+      const candidates = immediateMergeChoices(options, node.board, locks)
+      expect(candidates).toContainEqual(action)
+      if (action.type === 'MOVE' && candidates.length > 1) tiedMoves++
+    }
+    state = dispatchRun(state, action).state
+  }
+  expect(tiedMoves).toBeGreaterThan(0)
+  expect(adventureBatch(params, 1).experiment.agent).toBe('greedy')
 })
