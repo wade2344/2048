@@ -51,3 +51,13 @@ test('time and action limits remain independent of engine loss and retain reprod
     counts: { lost: 0, stalled: 0, operationLimit: 2, timeout: 0, invalidAction: 0, crash: 0 } })
   expect(report.reproductions.map(r => [r.seed,r.policySeed])).toEqual([[0xffffffff,314159],[0,314160]])
 })
+
+test('retains bounded failure samples, counts omitted trajectories, and rejects unsafe trial sizes', () => {
+  const report = adventureBatch({ ...experiment, maxActions: 1 }, 12)
+  expect(report.counts.operationLimit).toBe(12)
+  expect(report.reproductions.map(r => r.runIndex)).toEqual([0, 1])
+  expect(report.reproductionSummary).toMatchObject({ retained: { operationLimit: 2 }, omitted: { operationLimit: 10 } })
+  expect(report.reproductions.every(r => r.actions.length === 1)).toBe(true)
+  expect(() => adventureBatch(experiment, 10001)).toThrow('--runs')
+  expect(() => simulateAdventure({ ...experiment, maxActions: 10001 })).toThrow('--max-actions')
+})

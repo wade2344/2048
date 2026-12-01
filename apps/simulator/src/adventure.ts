@@ -53,9 +53,17 @@ export interface AdventureExperiment {
   readonly maxActions: number
   readonly timeoutMs: number
 }
+// Full accepted-action logs and per-node engine history grow with an individual trial.
+const maxActionsPerTrial = 10_000
+const maxBatchRuns = 10_000
+const sampleLimitPerOutcome = 2
+
 type Outcome = 'won' | 'lost' | 'stalled' | 'operationLimit' | 'timeout' | 'invalidAction' | 'crash'
 
 export function simulateAdventure(params: AdventureExperiment, now = () => performance.now()) {
+  if (!Number.isInteger(params.maxActions) || params.maxActions < 0 || params.maxActions > maxActionsPerTrial) {
+    throw new RangeError('Adventure --max-actions must be between 0 and ' + maxActionsPerTrial)
+  }
   const deadline = now() + params.timeoutMs
   let run: AdventureRun = createRun(params.seed)
   const decide = randomPolicy(params.policySeed)
@@ -102,19 +110,30 @@ export function simulateAdventure(params: AdventureExperiment, now = () => perfo
 }
 
 export function adventureBatch(params: AdventureExperiment, runs: number) {
+  if (!Number.isInteger(runs) || runs < 1 || runs > maxBatchRuns) {
+    throw new RangeError('Adventure --runs must be between 1 and ' + maxBatchRuns)
+  }
   const counts = { won: 0, lost: 0, stalled: 0, operationLimit: 0, timeout: 0, invalidAction: 0, crash: 0 }
-  const reproductions: ReturnType<typeof simulateAdventure>[] = []
+  const retained = { stalled: 0, operationLimit: 0, timeout: 0, invalidAction: 0, crash: 0 }
+  const omitted = { ...retained }
+  const reproductions: (ReturnType<typeof simulateAdventure> & { runIndex: number })[] = []
   let totalMoves = 0, totalAttempts = 0
   for (let index = 0; index < runs; index++) {
     const result = simulateAdventure({ ...params, seed: (params.seed + index) >>> 0, policySeed: (params.policySeed + index) >>> 0 })
     counts[result.outcome]++
     totalMoves += result.moves
     totalAttempts += result.attempts
-    if (result.outcome !== 'won' && result.outcome !== 'lost') reproductions.push(result)
+    if (result.outcome !== 'won' && result.outcome !== 'lost') {
+      if (retained[result.outcome] < sampleLimitPerOutcome) {
+        retained[result.outcome]++
+        reproductions.push({ ...result, runIndex: index })
+      } else omitted[result.outcome]++
+    }
   }
   const completed = counts.won + counts.lost
   return { experiment: { mode: 'adventure', agent: 'random', strategyVersion: 1, rulesVersion: 'adventure-progression-preview-v1', configVersion: 'six-nodes-preview-v1',
     rngAlgorithm, ...params, runs }, counts, attempted: runs, completed,
     completedWinRate: completed ? counts.won / completed : null, incompleteRate: (runs - completed) / runs,
-    totalMoves, totalAttempts, reproductions }
+    totalMoves, totalAttempts, reproductions, reproductionSummary: { sampleLimitPerOutcome, retained, omitted,
+      seedPlan: 'For runIndex 0..runs-1, add runIndex to seed and policySeed separately, modulo 2^32.' } }
 }
