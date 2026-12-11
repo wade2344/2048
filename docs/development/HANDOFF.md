@@ -51,3 +51,17 @@
 - 生效规则：`gh api repos/wade2344/2048/rules/branches/main` 返回规则集 `29284359` 和 `required_status_checks`，必需 context 为 `check`，来源 integration ID 为 `15368`（GitHub Actions）。规则集详情显示 `active`，匹配 `refs/heads/main`，无 bypass actor。经典保护端点返回 HTTP 404，`main` 的必需检查由规则集提供。当前配置的查询结果用于本次实验。[规则集](https://github.com/wade2344/2048/rules/29284359)
 - 做了什么：按验证指令选用一个独立 Vitest 文件 `packages/game-engine/src/m0-04-required-check-probe.test.ts`，将故意失败限定为 `expect(false).toBe(true)`。本地 `pnpm check` 退出 `1`，lint 和类型检查通过，Vitest 结果为现有测试通过、临时测试因 `AssertionError: expected false to be true` 失败。命令在测试阶段停止。
 - 下一步：将临时测试以独立提交推出，取得同一 Draft PR 的必需检查失败记录后撤回。记录规则集、check 来源、提交和运行链接，Draft 状态仅作为快照字段。
+
+## 2026-12-11 · M0-04 · 必需检查失败与撤回
+
+- 当前步骤：在 `axing/m0-04-evidence` 的故意失败提交 `0fedd78e793f4adba45207fe0625e4fc65db1d31` 创建面向 `main` 的专用 Draft PR。[PR #4](https://github.com/wade2344/2048/pull/4)
+- 失败证据：`gh pr checks 4 --required --json name,workflow,state,bucket,event,link,startedAt,completedAt` 返回 `check`、`Engineering checks`、`FAILURE`、`fail`、`pull_request`，完成时间 `2026-12-11T13:52:45Z`。对应提交的 `check-runs` 显示来源 `github-actions`、App ID `15368`，与规则集 `29284359` 匹配。运行日志定位到临时测试第 4 行，`pnpm check` 因 `AssertionError: expected false to be true` 退出 `1`。[运行 48796375851](https://github.com/wade2344/2048/actions/runs/48796375851) · [作业 150022503087](https://github.com/wade2344/2048/actions/runs/48796375851/job/150022503087)
+- 状态证据：`gh pr view 4` 在失败 head 报 `mergeStateStatus=BLOCKED`、`mergeable=MERGEABLE`、`isDraft=true`、`autoMergeRequest=null`，基线仍为 `e5d4d40453f442a22bcf1b8740ffbd69e16ec1b0`。`MERGEABLE` 表示内容可合并，必需检查失败的证据来自 `--required` 查询及生效规则。保留 Draft 状态，等待撤回后的状态作对照。
+- 恢复：执行 `git revert --no-edit 0fedd78e793f4adba45207fe0625e4fc65db1d31`，撤回提交为 `ba0711221feccaefe4bb95f142f409576a49892f`。`git diff --name-status e5d4d40 HEAD` 仅列出本交接文件。下一步运行本地检查，推送撤回提交后查询同一 PR 的必需检查。
+
+## 2026-12-11 · M0-04 · 修复通过与合并门禁对照
+
+- 本地恢复：撤回临时测试后运行 `pnpm check`，退出 `0`。lint、类型检查、1 项测试和四包构建通过。将撤回提交 `ba0711221feccaefe4bb95f142f409576a49892f` 推送到同一个 PR。
+- 远端恢复：`gh pr checks 4 --required` 返回 `check`、`Engineering checks`、`SUCCESS`、`pass`、`pull_request`，完成于 `2026-12-11T13:54:37Z`。提交的 `check-runs` 仍显示 App ID `15368`（GitHub Actions）。`gh run watch 48796659364 --exit-status` 退出 `0`，锁定安装、`pnpm check` 和 `pnpm simulate` 均通过。[运行 48796659364](https://github.com/wade2344/2048/actions/runs/48796659364) · [作业 150023483722](https://github.com/wade2344/2048/actions/runs/48796659364/job/150023483722)
+- 合并门禁对照：失败时 `--required` 为 `FAILURE`、`mergeStateStatus=BLOCKED`。撤回后 `--required` 为 `SUCCESS`、`mergeStateStatus=CLEAN`。两次 `gh pr view 4` 均显示相同的 `main` 基线、`isDraft=true`、`mergeable=MERGEABLE`、无审阅决定和无自动合并请求。唯一生效的 `main` 规则要求该来源的 `check`。同一 Draft 状态下的 `BLOCKED` 到 `CLEAN` 变化验证了失败检查的拦截。PR 仍为 Draft，留给人工审阅。
+- 下一位开发者的第一步：复核 PR #4 的失败与恢复记录和最终文档提交的 `check`。以 `git diff e5d4d40 HEAD` 确认净差异仅为 `docs/development/HANDOFF.md`。[PR #4 与差异](https://github.com/wade2344/2048/pull/4/files)
